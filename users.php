@@ -9,7 +9,7 @@ require_once __DIR__ . '/includes/auth.php';
 $admin = require_role('admin');
 
 $users = db_fetch_all(
-    "SELECT id, username, full_name, phone, email, role, is_active, last_login_at, created_at
+    "SELECT id, username, full_name, phone, email, role, customer_scope, is_active, last_login_at, created_at
      FROM users ORDER BY id ASC"
 );
 
@@ -44,6 +44,13 @@ require __DIR__ . '/includes/header.php';
               <option value="manager">Recovery Manager</option>
               <option value="accountant">Accountant</option>
               <option value="admin">Administrator</option>
+            </select>
+          </div>
+          <div class="mb-3" id="uScopeWrap">
+            <label for="uScope" class="form-label small fw-semibold">Agent Customer Visibility</label>
+            <select class="form-select" id="uScope">
+              <option value="assigned">Assigned Customers Only (Search)</option>
+              <option value="all">All Customers (Search)</option>
             </select>
           </div>
           <div class="mb-3">
@@ -93,7 +100,14 @@ require __DIR__ . '/includes/header.php';
                     <div class="fw-semibold"><?= e($u['full_name']) ?></div>
                     <div class="small text-muted">@<?= e($u['username']) ?><?= $u['phone'] ? ' &middot; ' . e($u['phone']) : '' ?></div>
                   </td>
-                  <td><span class="badge-role badge-role-<?= e($u['role']) ?>"><?= e($u['role']) ?></span></td>
+                  <td>
+                    <span class="badge-role badge-role-<?= e($u['role']) ?>"><?= e($u['role']) ?></span>
+                    <?php if ($u['role'] === 'agent'): ?>
+                      <div class="text-muted mt-1" style="font-size:11px;">
+                        <?= ($u['customer_scope'] ?? 'assigned') === 'all' ? 'All Customers' : 'Assigned Only' ?>
+                      </div>
+                    <?php endif; ?>
+                  </td>
                   <td>
                     <?php if ((int)$u['is_active'] === 1): ?>
                       <span class="badge bg-success bg-opacity-10 text-success">Active</span>
@@ -112,6 +126,7 @@ require __DIR__ . '/includes/header.php';
                                   'phone' => $u['phone'] ?? '',
                                   'email' => $u['email'] ?? '',
                                   'role' => $u['role'],
+                                  'customer_scope' => $u['customer_scope'] ?? 'assigned',
                               ])) ?>'>
                         Edit
                       </button>
@@ -141,6 +156,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const usernameEl = document.getElementById('uUsername');
   const fullNameEl = document.getElementById('uFullName');
   const roleEl = document.getElementById('uRole');
+  const scopeWrapEl = document.getElementById('uScopeWrap');
+  const scopeEl = document.getElementById('uScope');
   const phoneEl = document.getElementById('uPhone');
   const emailEl = document.getElementById('uEmail');
   const passwordEl = document.getElementById('uPassword');
@@ -155,10 +172,18 @@ document.addEventListener('DOMContentLoaded', () => {
     alertBox.classList.remove('d-none');
   }
 
+  function syncScopeVisibility() {
+    scopeWrapEl.classList.toggle('d-none', roleEl.value !== 'agent');
+  }
+  roleEl.addEventListener('change', syncScopeVisibility);
+  syncScopeVisibility();
+
   function resetForm() {
     userIdEl.value = '';
     form.reset();
     usernameEl.disabled = false;
+    scopeEl.value = 'assigned';
+    syncScopeVisibility();
     passwordEl.required = true;
     passwordHintEl.textContent = '(min 8 chars)';
     formTitleEl.textContent = 'Add Staff User';
@@ -177,6 +202,8 @@ document.addEventListener('DOMContentLoaded', () => {
       usernameEl.disabled = true;
       fullNameEl.value = u.full_name;
       roleEl.value = u.role;
+      scopeEl.value = u.customer_scope || 'assigned';
+      syncScopeVisibility();
       phoneEl.value = u.phone;
       emailEl.value = u.email;
       passwordEl.value = '';
@@ -198,6 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
       username: usernameEl.value.trim(),
       full_name: fullNameEl.value.trim(),
       role: roleEl.value,
+      customer_scope: scopeEl.value,
       phone: phoneEl.value.trim(),
       email: emailEl.value.trim(),
       password: passwordEl.value,

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT DEFAULT NULL,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'agent',
+  customer_scope TEXT NOT NULL DEFAULT 'assigned',
   is_active INTEGER NOT NULL DEFAULT 1,
   last_login_at TEXT DEFAULT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),

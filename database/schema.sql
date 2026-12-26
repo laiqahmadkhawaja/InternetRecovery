@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `email` VARCHAR(120) DEFAULT NULL,
   `password_hash` VARCHAR(255) NOT NULL,
   `role` ENUM('admin','manager','accountant','agent') NOT NULL DEFAULT 'agent',
+  `customer_scope` ENUM('assigned','all') NOT NULL DEFAULT 'assigned',
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `last_login_at` DATETIME DEFAULT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

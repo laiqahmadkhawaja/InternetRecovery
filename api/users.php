@@ -11,7 +11,7 @@ $admin = api_require_role('admin');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $users = db_fetch_all(
-        "SELECT id, username, full_name, phone, email, role, is_active, last_login_at, created_at
+        "SELECT id, username, full_name, phone, email, role, customer_scope, is_active, last_login_at, created_at
          FROM users ORDER BY id ASC"
     );
     json_response(['ok' => true, 'users' => $users]);
@@ -38,6 +38,9 @@ try {
         $phone = trim((string)($input['phone'] ?? ''));
         $email = trim((string)($input['email'] ?? ''));
         $role = (string)($input['role'] ?? 'agent');
+        $customerScope = in_array((string)($input['customer_scope'] ?? 'assigned'), ['assigned', 'all'], true)
+            ? (string)$input['customer_scope']
+            : 'assigned';
         $password = (string)($input['password'] ?? '');
 
         if ($username === '' || !preg_match('/^[a-zA-Z0-9_.-]{3,50}$/', $username)) {
@@ -61,10 +64,10 @@ try {
         db_begin();
         $hash = password_hash($password, PASSWORD_DEFAULT);
         $newId = db_insert(
-            "INSERT INTO users (username, full_name, phone, email, password_hash, role, is_active)
-             VALUES (?, ?, ?, ?, ?, ?, 1)",
-            'ssssss',
-            [$username, $fullName, $phone ?: null, $email ?: null, $hash, $role]
+            "INSERT INTO users (username, full_name, phone, email, password_hash, role, customer_scope, is_active)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
+            'sssssss',
+            [$username, $fullName, $phone ?: null, $email ?: null, $hash, $role, $customerScope]
         );
 
         // If creating an agent, also provision their agent_float cash account
@@ -94,6 +97,9 @@ try {
         $phone = trim((string)($input['phone'] ?? ''));
         $email = trim((string)($input['email'] ?? ''));
         $role = (string)($input['role'] ?? '');
+        $customerScope = in_array((string)($input['customer_scope'] ?? 'assigned'), ['assigned', 'all'], true)
+            ? (string)$input['customer_scope']
+            : 'assigned';
         $password = (string)($input['password'] ?? '');
 
         if ($id <= 0 || $fullName === '' || !in_array($role, $allowedRoles, true)) {
@@ -117,15 +123,15 @@ try {
         if ($password !== '') {
             $hash = password_hash($password, PASSWORD_DEFAULT);
             db_query(
-                "UPDATE users SET full_name = ?, phone = ?, email = ?, role = ?, password_hash = ? WHERE id = ?",
-                'sssssi',
-                [$fullName, $phone ?: null, $email ?: null, $role, $hash, $id]
+                "UPDATE users SET full_name = ?, phone = ?, email = ?, role = ?, customer_scope = ?, password_hash = ? WHERE id = ?",
+                'ssssssi',
+                [$fullName, $phone ?: null, $email ?: null, $role, $customerScope, $hash, $id]
             );
         } else {
             db_query(
-                "UPDATE users SET full_name = ?, phone = ?, email = ?, role = ? WHERE id = ?",
-                'ssssi',
-                [$fullName, $phone ?: null, $email ?: null, $role, $id]
+                "UPDATE users SET full_name = ?, phone = ?, email = ?, role = ?, customer_scope = ? WHERE id = ?",
+                'sssssi',
+                [$fullName, $phone ?: null, $email ?: null, $role, $customerScope, $id]
             );
         }
 

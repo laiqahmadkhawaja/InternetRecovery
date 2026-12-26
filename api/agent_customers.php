@@ -1,7 +1,9 @@
 <?php
 /**
- * Field Recovery Agent Customer Search & Directory API
- * Respects `agent_hide_total_counts` (no total customer count exposed to agents).
+ * Field Recovery Agent Customer Search API
+ * - Search-only: returns [] when query is empty (never dumps all customers at once)
+ * - Per-agent scope: 'assigned' (default) vs 'all' configured on users.customer_scope
+ * - Respects `agent_hide_total_counts`
  */
 declare(strict_types=1);
 
@@ -14,17 +16,30 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 $q = trim((string)($_GET['q'] ?? ''));
-$mode = (string)($_GET['mode'] ?? 'search'); // 'search' or 'assigned'
 $hideTotals = get_setting('agent_hide_total_counts', '1') === '1';
 
-// Check if agent has explicit assignments; if mode === 'assigned', filter strictly to assigned
+// Search-only: do not list customers unless a search query is entered
+if ($q === '') {
+    json_response([
+        'ok' => true,
+        'hide_totals' => $hideTotals,
+        'customers' => [],
+    ]);
+}
+
+$scope = 'all';
+if ($user['role'] === 'agent') {
+    $uRow = db_fetch_one("SELECT customer_scope FROM users WHERE id = ? LIMIT 1", 'i', [(int)$user['id']]);
+    $scope = ($uRow && ($uRow['customer_scope'] ?? 'assigned') === 'all') ? 'all' : 'assigned';
+}
+
+$like = '%' . $q . '%';
 $sql = "SELECT c.id, c.account_no, c.full_name, c.phone, c.address, c.connection_status,
                c.advance_balance, a.name AS area_name, p.name AS package_name, p.speed_label,
                COALESCE(c.custom_price, p.monthly_price) AS monthly_fee,
                COALESCE((SELECT SUM(i.amount - i.paid_amount)
                          FROM invoices i
-                         WHERE i.customer_id = c.id AND i.status IN ('unpaid','partial')), 0) AS pending_amount,
-               CASE WHEN aca.id IS NOT NULL THEN 1 ELSE 0 END AS is_assigned_to_me
+                         WHERE i.customer_id = c.id AND i.status IN ('unpaid','partial')), 0) AS pending_amount
         FROM customers c
         INNER JOIN areas a ON a.id = c.area_id
         INNER JOIN packages p ON p.id = c.package_id
@@ -34,25 +49,20 @@ $sql = "SELECT c.id, c.account_no, c.full_name, c.phone, c.address, c.connection
 $types = 'i';
 $params = [(int)$user['id']];
 
-if ($mode === 'assigned') {
-    $sql .= " AND aca.id IS NOT NULL";
-} elseif ($q === '' && $user['role'] === 'agent') {
-    // When no search query is typed yet, show assigned customers first (or empty prompt if hideTotals)
+if ($scope === 'assigned') {
     $sql .= " AND aca.id IS NOT NULL";
 }
 
-if ($q !== '') {
-    $like = '%' . $q . '%';
-    $sql .= " AND (c.full_name LIKE ? OR c.phone LIKE ? OR c.account_no LIKE ?)";
-    $types .= 'sss';
-    array_push($params, $like, $like, $like);
-}
+$sql .= " AND (c.full_name LIKE ? OR c.phone LIKE ? OR c.account_no LIKE ?)
+          ORDER BY c.full_name ASC LIMIT 30";
+$types .= 'sss';
+array_push($params, $like, $like, $like);
 
-$sql .= " ORDER BY is_assigned_to_me DESC, c.full_name ASC LIMIT 30";
 $rows = db_fetch_all($sql, $types, $params);
 
 json_response([
     'ok' => true,
     'hide_totals' => $hideTotals,
+    'scope' => $scope,
     'customers' => $rows,
 ]);

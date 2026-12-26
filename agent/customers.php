@@ -1,7 +1,8 @@
 <?php
 /**
- * Field Recovery Agent — Customer Search & Directory (Online + IndexedDB Offline Fallback)
- * Respects `agent_hide_total_counts`: does not display total customer counts.
+ * Field Recovery Agent — Search-Only Customer Lookup (Online + IndexedDB Offline Fallback)
+ * - Never lists all customers upfront; only displays results when user searches.
+ * - Scope ('assigned' vs 'all') is enforced per-agent by the server.
  */
 declare(strict_types=1);
 
@@ -19,22 +20,19 @@ require __DIR__ . '/../includes/header.php';
     <div class="input-group">
       <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
       <input type="search" id="agentSearchInput" class="form-control"
-             placeholder="Search customer name, phone, or account #..." autofocus>
-    </div>
-    <div class="d-flex gap-2 mt-2">
-      <button type="button" class="btn btn-sm btn-primary flex-fill mode-btn active" data-mode="search">All Search</button>
-      <button type="button" class="btn btn-sm btn-outline-primary flex-fill mode-btn" data-mode="assigned">My Assigned</button>
+             placeholder="Type customer name, phone, or account #..." autofocus>
     </div>
   </div>
 </div>
 
 <div id="offlineNotice" class="alert alert-warning py-2 small d-none">
-  <i class="bi bi-wifi-off me-1"></i> Offline mode: showing cached customers from this device.
+  <i class="bi bi-wifi-off me-1"></i> Offline mode: searching cached customers on this device.
 </div>
 
 <div id="agentSearchResults" class="d-flex flex-column gap-2">
   <div class="irms-card p-4 text-center text-muted small">
-    Type a customer name, phone, or account # to search.
+    <i class="bi bi-search fs-4 d-block mb-1 text-primary opacity-50"></i>
+    Type a customer name, phone number, or account # above to search.
   </div>
 </div>
 
@@ -43,8 +41,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const input = document.getElementById('agentSearchInput');
   const resultsEl = document.getElementById('agentSearchResults');
   const offlineNotice = document.getElementById('offlineNotice');
-  const modeBtns = document.querySelectorAll('.mode-btn');
-  let currentMode = 'search';
   let timer = null;
 
   function statusBadge(st) {
@@ -60,10 +56,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderCustomers(list, q) {
-    if (!list || list.length === 0) {
+    if (!q) {
       resultsEl.innerHTML = `<div class="irms-card p-4 text-center text-muted small">
-        ${q ? 'No matching customers found.' : 'No assigned customers yet. Type a name above to search.'}
+        <i class="bi bi-search fs-4 d-block mb-1 text-primary opacity-50"></i>
+        Type a customer name, phone number, or account # above to search.
       </div>`;
+      return;
+    }
+
+    if (!list || list.length === 0) {
+      resultsEl.innerHTML = `<div class="irms-card p-4 text-center text-muted small">No matching customers found.</div>`;
       return;
     }
 
@@ -94,6 +96,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function loadCustomers() {
     const q = input.value.trim();
+    if (!q) {
+      offlineNotice.classList.add('d-none');
+      renderCustomers([], '');
+      return;
+    }
+
     resultsEl.innerHTML = '<div class="irms-card p-3"><div class="irms-skeleton" style="height:48px;"></div></div>';
 
     if (!navigator.onLine) {
@@ -105,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       offlineNotice.classList.add('d-none');
-      const res = await window.irmsFetch(`api/agent_customers.php?mode=${encodeURIComponent(currentMode)}&q=${encodeURIComponent(q)}`);
+      const res = await window.irmsFetch(`api/agent_customers.php?q=${encodeURIComponent(q)}`);
       if (res.customers && res.customers.length > 0) {
         window.irmsOffline.cacheCustomers(res.customers).catch(() => {});
       }
@@ -117,22 +125,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  modeBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      modeBtns.forEach((b) => { b.classList.remove('btn-primary', 'active'); b.classList.add('btn-outline-primary'); });
-      btn.classList.remove('btn-outline-primary');
-      btn.classList.add('btn-primary', 'active');
-      currentMode = btn.dataset.mode;
-      loadCustomers();
-    });
-  });
-
   input.addEventListener('input', () => {
     clearTimeout(timer);
     timer = setTimeout(loadCustomers, 250);
   });
-
-  loadCustomers();
 });
 </script>
 
