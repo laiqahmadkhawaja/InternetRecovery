@@ -45,6 +45,9 @@ $ispName = get_setting('isp_name', 'IRMS');
       <a href="<?= e(url('reports.php')) ?>" class="irms-nav-link <?= $activeNav === 'reports' ? 'active' : '' ?>">
         <i class="bi bi-bar-chart-fill"></i> Reports
       </a>
+      <a href="<?= e(url('daily_report.php')) ?>" class="irms-nav-link <?= $activeNav === 'daily_report' ? 'active' : '' ?>">
+        <i class="bi bi-journal-check"></i> Daily Closing
+      </a>
 
       <div class="irms-nav-label mt-3">Billing &amp; Recovery</div>
       <a href="<?= e(url('billing.php')) ?>" class="irms-nav-link <?= $activeNav === 'billing' ? 'active' : '' ?>">
