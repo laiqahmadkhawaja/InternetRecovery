@@ -8,6 +8,11 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -177,21 +182,51 @@ public class MainActivity extends AppCompatActivity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // Loading overlay (IRMS Deep Navy Fintech Theme)
+        // Loading overlay (IRMS Deep Navy Fintech Animated Splash)
         loadingLayout = new LinearLayout(this);
         loadingLayout.setOrientation(LinearLayout.VERTICAL);
         loadingLayout.setGravity(Gravity.CENTER);
         loadingLayout.setBackgroundColor(0xFF0A192F);
 
+        TextView badge = new TextView(this);
+        badge.setText("IR");
+        badge.setTextColor(Color.WHITE);
+        badge.setTextSize(28f);
+        badge.setTypeface(null, Typeface.BOLD);
+        badge.setGravity(Gravity.CENTER);
+        GradientDrawable badgeBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF3B82F6, 0xFF1D4ED8}
+        );
+        badgeBg.setCornerRadius(44f);
+        badge.setBackground(badgeBg);
+        int badgeSize = (int) (84 * getResources().getDisplayMetrics().density);
+        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(badgeSize, badgeSize);
+        badgeParams.bottomMargin = (int) (24 * getResources().getDisplayMetrics().density);
+        loadingLayout.addView(badge, badgeParams);
+
+        ObjectAnimator pulseX = ObjectAnimator.ofFloat(badge, "scaleX", 0.92f, 1.08f);
+        pulseX.setDuration(850);
+        pulseX.setRepeatCount(ValueAnimator.INFINITE);
+        pulseX.setRepeatMode(ValueAnimator.REVERSE);
+        pulseX.start();
+
+        ObjectAnimator pulseY = ObjectAnimator.ofFloat(badge, "scaleY", 0.92f, 1.08f);
+        pulseY.setDuration(850);
+        pulseY.setRepeatCount(ValueAnimator.INFINITE);
+        pulseY.setRepeatMode(ValueAnimator.REVERSE);
+        pulseY.start();
+
         ProgressBar pb = new ProgressBar(this);
+        pb.getIndeterminateDrawable().setColorFilter(0xFF60A5FA, android.graphics.PorterDuff.Mode.SRC_IN);
         loadingLayout.addView(pb);
 
         loadingText = new TextView(this);
         loadingText.setText("IRMS Recovery\nStarting Offline Server...");
-        loadingText.setTextColor(0xFFFFFFFF);
+        loadingText.setTextColor(0xFFE2E8F0);
         loadingText.setGravity(Gravity.CENTER);
         loadingText.setPadding(32, 24, 32, 0);
-        loadingText.setTextSize(16f);
+        loadingText.setTextSize(15f);
         loadingLayout.addView(loadingText);
 
         root.addView(loadingLayout, new FrameLayout.LayoutParams(

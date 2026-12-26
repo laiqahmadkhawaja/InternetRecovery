@@ -1,7 +1,8 @@
 <?php
 /**
  * Staff Salaries API (Admin, Accountant)
- * Deducts paid salary from selected Cash/Bank account and logs cash_transactions + audit_logs.
+ * - pay: deducts from Cash/Bank account, prevents accidental duplicate payment for same month
+ * - void: reverses a salary entry cleanly and refunds the Cash/Bank account
  */
 declare(strict_types=1);
 
@@ -30,6 +31,7 @@ try {
         $cashAccountId = (int)($input['cash_account_id'] ?? 0);
         $method = (string)($input['payment_method'] ?? 'cash');
         $notes = trim((string)($input['notes'] ?? ''));
+        $allowAdditional = !empty($input['allow_additional']);
 
         $allowedMethods = ['cash', 'bank_transfer', 'jazzcash', 'easypaisa'];
         if ($staffId <= 0 || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $salaryMonth) || $amount <= 0 || $cashAccountId <= 0 || !in_array($method, $allowedMethods, true)) {
@@ -39,6 +41,20 @@ try {
         $staff = db_fetch_one("SELECT id, full_name, role FROM users WHERE id = ? AND is_active = 1 LIMIT 1", 'i', [$staffId]);
         if (!$staff) {
             json_response(['ok' => false, 'error' => 'Selected staff member not found or inactive.'], 404);
+        }
+
+        if (!$allowAdditional) {
+            $dup = db_fetch_one(
+                "SELECT id, salary_no FROM staff_salaries WHERE user_id = ? AND salary_month = ? AND status = 'posted' LIMIT 1",
+                'is',
+                [$staffId, $salaryMonth]
+            );
+            if ($dup) {
+                json_response([
+                    'ok' => false,
+                    'error' => "Salary already paid to {$staff['full_name']} for {$salaryMonth} ({$dup['salary_no']}). Check 'Bonus / Additional' if paying extra.",
+                ], 409);
+            }
         }
 
         db_begin();
@@ -87,9 +103,38 @@ try {
         json_response(['ok' => true, 'id' => $salaryId, 'salary_no' => $salaryNo, 'message' => "Salary paid ({$salaryNo})."], 201);
     }
 
+    if ($action === 'void') {
+        $salaryId = (int)($input['id'] ?? 0);
+        if ($salaryId <= 0) {
+            json_response(['ok' => false, 'error' => 'Invalid salary ID.'], 422);
+        }
+
+        db_begin();
+        $sal = db_fetch_one("SELECT * FROM staff_salaries WHERE id = ? FOR UPDATE", 'i', [$salaryId]);
+        if (!$sal || $sal['status'] !== 'posted') {
+            db_rollback();
+            json_response(['ok' => false, 'error' => 'Posted salary record not found.'], 404);
+        }
+
+        $amt = round((float)$sal['amount'], 2);
+        $accId = (int)$sal['cash_account_id'];
+        db_query("UPDATE staff_salaries SET status = 'void' WHERE id = ?", 'i', [$salaryId]);
+        db_query("UPDATE cash_accounts SET current_balance = current_balance + ? WHERE id = ?", 'di', [$amt, $accId]);
+        db_insert(
+            "INSERT INTO cash_transactions (cash_account_id, tx_type, amount, direction, reference_type, reference_id, description, created_by)
+             VALUES (?, 'reversal', ?, 'in', 'staff_salaries', ?, ?, ?)",
+            'idisi',
+            [$accId, $amt, $salaryId, "Voided Salary {$sal['salary_no']}", (int)$actor['id']]
+        );
+        audit_log('salary.void', 'staff_salaries', $salaryId, ['status' => 'posted'], ['status' => 'void'], (int)$actor['id']);
+        db_commit();
+
+        json_response(['ok' => true, 'message' => "Salary {$sal['salary_no']} voided and cash refunded."]);
+    }
+
     json_response(['ok' => false, 'error' => 'Unsupported action.'], 400);
 } catch (Throwable $e) {
     try { db_rollback(); } catch (Throwable) {}
     error_log('api/salaries.php error: ' . $e->getMessage());
-    json_response(['ok' => false, 'error' => 'Failed to process salary payment.'], 500);
+    json_response(['ok' => false, 'error' => 'Failed to process salary operation.'], 500);
 }

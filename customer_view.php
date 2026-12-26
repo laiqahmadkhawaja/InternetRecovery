@@ -289,6 +289,11 @@ require __DIR__ . '/includes/header.php';
 <script>
 document.getElementById('officePayForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const amt = Number(document.getElementById('officePayAmt').value);
+  const method = document.getElementById('officePayMethod').value;
+  if (!confirm(`Confirm recording PKR ${amt.toLocaleString()} (${method}) for <?= e($customer['full_name']) ?>?`)) {
+    return;
+  }
   const alertBox = document.getElementById('officePayAlert');
   try {
     const res = await window.irmsFetch('api/payments.php', {
@@ -296,12 +301,12 @@ document.getElementById('officePayForm').addEventListener('submit', async (e) =>
       body: {
         action: 'collect',
         customer_id: <?= (int)$customer['id'] ?>,
-        amount: Number(document.getElementById('officePayAmt').value),
-        payment_method: document.getElementById('officePayMethod').value,
+        amount: amt,
+        payment_method: method,
         notes: document.getElementById('officePayNotes').value.trim(),
       },
     });
-    window.location.href = '<?= e(url('receipt.php?id=')) ?>' + res.payment_id;
+    window.location.replace('<?= e(url('receipt.php?id=')) ?>' + res.payment_id);
   } catch (err) {
     alertBox.className = 'alert alert-danger py-2 small';
     alertBox.textContent = err.message;

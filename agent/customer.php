@@ -1,6 +1,9 @@
 <?php
 /**
- * Field Recovery Agent — Customer Profile, Fee Collection & Recovery Visit (Online + Offline Queue)
+ * Field Recovery Agent — Customer Profile, Ledger, Fee Collection & Visit (Mobile-First PWA)
+ * - Prevents accidental double-collection when pending_amount == 0
+ * - Requires explicit confirmation before payment submission
+ * - Displays recent customer ledger entries (arrears, bills, payments, advance)
  */
 declare(strict_types=1);
 
@@ -32,9 +35,23 @@ if (!$customer) {
     redirect('agent/customers.php');
 }
 
-$defaultCollect = (float)$customer['pending_amount'] > 0
-    ? (float)$customer['pending_amount']
-    : (float)$customer['monthly_fee'];
+$pendingAmount = round((float)$customer['pending_amount'], 2);
+$isFullyPaid = ($pendingAmount <= 0);
+$defaultCollect = $isFullyPaid ? (float)$customer['monthly_fee'] : $pendingAmount;
+
+$latestReceipt = db_fetch_one(
+    "SELECT id, receipt_no, amount, payment_date FROM payments
+     WHERE customer_id = ? AND status = 'posted' ORDER BY id DESC LIMIT 1",
+    'i',
+    [$customerId]
+);
+
+$ledger = db_fetch_all(
+    "SELECT entry_date, entry_type, description, debit, credit, balance_after
+     FROM customer_ledger WHERE customer_id = ? ORDER BY id DESC LIMIT 8",
+    'i',
+    [$customerId]
+);
 
 $stColor = match ($customer['connection_status']) {
     'active' => 'success',
@@ -72,8 +89,8 @@ require __DIR__ . '/../includes/header.php';
       <div class="row text-center">
         <div class="col-6 border-end">
           <div class="small text-muted">Pending Balance</div>
-          <div class="h5 fw-bold mb-0 <?= (float)$customer['pending_amount'] > 0 ? 'text-danger' : 'text-success' ?>">
-            <?= e(format_pkr($customer['pending_amount'])) ?>
+          <div class="h5 fw-bold mb-0 <?= $isFullyPaid ? 'text-success' : 'text-danger' ?>">
+            <?= e(format_pkr($pendingAmount)) ?>
           </div>
         </div>
         <div class="col-6">
@@ -100,36 +117,92 @@ require __DIR__ . '/../includes/header.php';
   </div>
 </div>
 
-<!-- Collect Fee -->
+<!-- Fee Collection Card (With Paid Guard) -->
 <div class="irms-card mb-3">
   <div class="irms-card-header">
     <h3 class="h6 mb-0 fw-bold">Collect Fee (PKR)</h3>
+    <?php if ($isFullyPaid): ?>
+      <span class="badge bg-success bg-opacity-10 text-success">Paid</span>
+    <?php endif; ?>
   </div>
   <div class="irms-card-body">
-    <div id="collectAlert" class="alert d-none py-2 small"></div>
-    <form id="collectForm">
-      <div class="mb-3">
-        <label class="form-label small fw-semibold" for="payAmount">Amount Received (PKR)</label>
-        <input type="number" step="1" min="1" class="form-control form-control-lg fw-bold" id="payAmount"
-               value="<?= e((string)(int)$defaultCollect) ?>" required>
+    <?php if ($isFullyPaid): ?>
+      <div class="alert alert-success py-2 small mb-3">
+        <i class="bi bi-check-circle-fill me-1"></i>
+        All bills are currently <strong>PAID</strong> (no pending balance).
+        <?php if ($latestReceipt): ?>
+          <div class="mt-2">
+            <a href="<?= e(url('receipt.php?id=' . (int)$latestReceipt['id'])) ?>" class="btn btn-sm btn-outline-success">
+              View Last Receipt (<?= e($latestReceipt['receipt_no']) ?>)
+            </a>
+          </div>
+        <?php endif; ?>
       </div>
-      <div class="mb-3">
-        <label class="form-label small fw-semibold" for="payMethod">Payment Method</label>
-        <select class="form-select" id="payMethod">
-          <option value="cash">Cash</option>
-          <option value="jazzcash">JazzCash</option>
-          <option value="easypaisa">Easypaisa</option>
-          <option value="bank_transfer">Bank Transfer</option>
-        </select>
-      </div>
-      <div class="mb-3">
-        <label class="form-label small fw-semibold" for="payNotes">Notes (optional)</label>
-        <input type="text" class="form-control" id="payNotes" placeholder="Optional remarks">
-      </div>
-      <button type="submit" id="collectBtn" class="btn btn-primary w-100 py-2 fw-semibold">
-        <i class="bi bi-cash-coin me-1"></i> Pay &amp; Generate Receipt
+      <button type="button" id="showAdvanceBtn" class="btn btn-outline-primary btn-sm w-100 fw-semibold">
+        Record Advance Payment (Next Month)
       </button>
-    </form>
+    <?php endif; ?>
+
+    <div id="collectFormWrap" class="<?= $isFullyPaid ? 'd-none mt-3' : '' ?>">
+      <div id="collectAlert" class="alert d-none py-2 small"></div>
+      <form id="collectForm">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="payAmount">
+            <?= $isFullyPaid ? 'Advance Amount (PKR)' : 'Amount Received (PKR)' ?>
+          </label>
+          <input type="number" step="1" min="1" class="form-control form-control-lg fw-bold" id="payAmount"
+                 value="<?= e((string)(int)$defaultCollect) ?>" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="payMethod">Payment Method</label>
+          <select class="form-select" id="payMethod">
+            <option value="cash">Cash</option>
+            <option value="jazzcash">JazzCash</option>
+            <option value="easypaisa">Easypaisa</option>
+            <option value="bank_transfer">Bank Transfer</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="payNotes">Notes (optional)</label>
+          <input type="text" class="form-control" id="payNotes" placeholder="Optional remarks">
+        </div>
+        <button type="submit" id="collectBtn" class="btn btn-primary w-100 py-2 fw-semibold">
+          <i class="bi bi-cash-coin me-1"></i> <?= $isFullyPaid ? 'Save Advance &amp; Receipt' : 'Pay &amp; Generate Receipt' ?>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Customer Ledger -->
+<div class="irms-card mb-3">
+  <div class="irms-card-header">
+    <h3 class="h6 mb-0 fw-bold">Customer Ledger</h3>
+    <span class="badge bg-light text-dark border"><?= count($ledger) ?> Recent</span>
+  </div>
+  <div class="irms-card-body p-0">
+    <?php if (empty($ledger)): ?>
+      <div class="p-3 text-center text-muted small">No ledger history yet.</div>
+    <?php else: ?>
+      <div class="list-group list-group-flush">
+        <?php foreach ($ledger as $l): ?>
+          <div class="list-group-item px-3 py-2 d-flex justify-content-between align-items-center small">
+            <div>
+              <div class="fw-medium"><?= e($l['description']) ?></div>
+              <div class="text-muted" style="font-size:11px;"><?= e(format_dt($l['entry_date'], 'd M, h:i A')) ?></div>
+            </div>
+            <div class="text-end">
+              <?php if ((float)$l['credit'] > 0): ?>
+                <div class="text-success fw-bold">-<?= e(format_pkr($l['credit'])) ?></div>
+              <?php else: ?>
+                <div class="text-danger fw-bold">+<?= e(format_pkr($l['debit'])) ?></div>
+              <?php endif; ?>
+              <div class="text-muted" style="font-size:11px;">Bal: <?= e(format_pkr($l['balance_after'])) ?></div>
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
   </div>
 </div>
 
@@ -165,17 +238,33 @@ require __DIR__ . '/../includes/header.php';
 </div>
 
 <script>
+const advBtn = document.getElementById('showAdvanceBtn');
+if (advBtn) {
+  advBtn.addEventListener('click', () => {
+    document.getElementById('collectFormWrap').classList.remove('d-none');
+    advBtn.classList.add('d-none');
+  });
+}
+
 document.getElementById('collectForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const amt = Number(document.getElementById('payAmount').value);
+  const method = document.getElementById('payMethod').value;
+  const custName = <?= json_encode($customer['full_name']) ?>;
+
+  if (!confirm(`Confirm receiving PKR ${amt.toLocaleString()} (${method}) from ${custName}?`)) {
+    return;
+  }
+
   const btn = document.getElementById('collectBtn');
   const alertBox = document.getElementById('collectAlert');
   const uuid = window.irmsOffline.generateUUID();
   const payload = {
     action: 'collect',
     customer_id: <?= (int)$customer['id'] ?>,
-    customer_name: <?= json_encode($customer['full_name']) ?>,
-    amount: Number(document.getElementById('payAmount').value),
-    payment_method: document.getElementById('payMethod').value,
+    customer_name: custName,
+    amount: amt,
+    payment_method: method,
     notes: document.getElementById('payNotes').value.trim(),
     client_uuid: uuid,
   };
@@ -194,7 +283,7 @@ document.getElementById('collectForm').addEventListener('submit', async (e) => {
 
   try {
     const res = await window.irmsFetch('api/payments.php', { method: 'POST', body: payload });
-    window.location.href = '<?= e(url('receipt.php?id=')) ?>' + res.payment_id;
+    window.location.replace('<?= e(url('receipt.php?id=')) ?>' + res.payment_id);
   } catch (err) {
     if (!navigator.onLine || err.message.includes('Failed to fetch')) {
       await window.irmsOffline.enqueueOperation('payment', payload);

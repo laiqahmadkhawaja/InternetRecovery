@@ -1,6 +1,9 @@
 <?php
 /**
  * Staff Salaries Management (Admin, Accountant)
+ * - Shows Paid vs. Pending status per staff member for selected month
+ * - Prevents accidental duplicate salary payments
+ * - Supports voiding/refunding a salary entry
  */
 declare(strict_types=1);
 
@@ -12,7 +15,16 @@ if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
     $month = date('Y-m');
 }
 
-$staffList = db_fetch_all("SELECT id, full_name, username, role FROM users WHERE is_active = 1 ORDER BY full_name ASC");
+$staffList = db_fetch_all(
+    "SELECT u.id, u.full_name, u.username, u.role,
+            COALESCE((SELECT SUM(s.amount) FROM staff_salaries s WHERE s.user_id = u.id AND s.salary_month = ? AND s.status = 'posted'), 0) AS paid_this_month
+     FROM users u
+     WHERE u.is_active = 1
+     ORDER BY u.full_name ASC",
+    's',
+    [$month]
+);
+
 $cashAccounts = db_fetch_all("SELECT id, name, current_balance FROM cash_accounts WHERE account_type != 'agent_float' AND is_active = 1 ORDER BY id ASC");
 
 $salaries = db_fetch_all(
@@ -21,15 +33,19 @@ $salaries = db_fetch_all(
      INNER JOIN users u ON u.id = s.user_id
      INNER JOIN cash_accounts ca ON ca.id = s.cash_account_id
      INNER JOIN users p ON p.id = s.paid_by
-     WHERE s.salary_month = ? AND s.status = 'posted'
+     WHERE s.salary_month = ?
      ORDER BY s.id DESC",
     's',
     [$month]
 );
 
 $totalMonthSalaries = 0.0;
-foreach ($salaries as $s) {
-    $totalMonthSalaries += (float)$s['amount'];
+$paidStaffCount = 0;
+foreach ($staffList as $st) {
+    if ((float)$st['paid_this_month'] > 0) {
+        $paidStaffCount++;
+        $totalMonthSalaries += (float)$st['paid_this_month'];
+    }
 }
 
 $pageTitle = 'Staff Salaries';
@@ -39,14 +55,15 @@ require __DIR__ . '/includes/header.php';
 
 <style>
 @media print {
-  .irms-sidebar, .irms-topbar, .irms-mobile-nav, .no-print { display: none !important; }
+  .irms-sidebar, .irms-topbar, .irms-mobile-nav, .no-print,
+  .dt-search, .dt-length, .dt-info, .dt-paging { display: none !important; }
   .irms-main { margin-left: 0 !important; padding: 0 !important; }
 }
 </style>
 
 <div class="row g-4">
   <div class="col-lg-4 no-print">
-    <div class="irms-card">
+    <div class="irms-card mb-4">
       <div class="irms-card-header">
         <h2 class="h6 mb-0 fw-bold">Pay Staff Salary</h2>
       </div>
@@ -58,7 +75,10 @@ require __DIR__ . '/includes/header.php';
             <select class="form-select" id="salStaff" required>
               <option value="">Select Staff...</option>
               <?php foreach ($staffList as $st): ?>
-                <option value="<?= (int)$st['id'] ?>"><?= e($st['full_name']) ?> (<?= e(ucfirst($st['role'])) ?>)</option>
+                <option value="<?= (int)$st['id'] ?>">
+                  <?= e($st['full_name']) ?> (<?= e(ucfirst($st['role'])) ?>)
+                  <?= (float)$st['paid_this_month'] > 0 ? ' - Paid ' . e(format_pkr($st['paid_this_month'])) : '' ?>
+                </option>
               <?php endforeach; ?>
             </select>
           </div>
@@ -88,13 +108,45 @@ require __DIR__ . '/includes/header.php';
             </select>
           </div>
           <div class="col-12">
-            <label class="form-label small fw-semibold" for="salNotes">Notes (optional)</label>
-            <input type="text" class="form-control" id="salNotes" placeholder="e.g. Monthly salary + fuel allowance">
+            <input type="text" class="form-control form-control-sm" id="salNotes" placeholder="Notes (e.g. Monthly salary + fuel allowance)">
           </div>
-          <div class="col-12 mt-3">
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="salAdditional">
+              <label class="form-check-label small text-muted" for="salAdditional">
+                Bonus / Additional payment (allow if already paid this month)
+              </label>
+            </div>
+          </div>
+          <div class="col-12 mt-2">
             <button type="submit" class="btn btn-primary w-100 fw-semibold">Record Salary Payment</button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- Monthly Staff Status Checklist -->
+    <div class="irms-card">
+      <div class="irms-card-header">
+        <h3 class="h6 mb-0 fw-bold">Staff Status (<?= e($month) ?>)</h3>
+        <span class="badge bg-light text-dark border"><?= $paidStaffCount ?> / <?= count($staffList) ?> Paid</span>
+      </div>
+      <div class="irms-card-body p-0">
+        <div class="list-group list-group-flush">
+          <?php foreach ($staffList as $st): ?>
+            <div class="list-group-item px-3 py-2 d-flex justify-content-between align-items-center small">
+              <div>
+                <div class="fw-medium"><?= e($st['full_name']) ?></div>
+                <div class="text-muted text-capitalize" style="font-size:11px;"><?= e($st['role']) ?></div>
+              </div>
+              <?php if ((float)$st['paid_this_month'] > 0): ?>
+                <span class="badge bg-success bg-opacity-10 text-success"><?= e(format_pkr($st['paid_this_month'])) ?></span>
+              <?php else: ?>
+                <button type="button" class="btn btn-sm btn-outline-primary quick-pay-staff" data-id="<?= (int)$st['id'] ?>">Pay</button>
+              <?php endif; ?>
+            </div>
+          <?php endforeach; ?>
+        </div>
       </div>
     </div>
   </div>
@@ -115,7 +167,7 @@ require __DIR__ . '/includes/header.php';
         <div class="irms-stat-label">Total Salaries Paid (<?= e($month) ?>)</div>
         <div class="irms-stat-value text-primary"><?= e(format_pkr($totalMonthSalaries)) ?></div>
       </div>
-      <span class="badge bg-light text-dark border"><?= count($salaries) ?> Paid</span>
+      <span class="badge bg-light text-dark border"><?= $paidStaffCount ?> Staff Paid</span>
     </div>
 
     <div class="irms-card">
@@ -126,20 +178,22 @@ require __DIR__ . '/includes/header.php';
         <?php if (empty($salaries)): ?>
           <div class="p-4 text-center text-muted small">No salaries paid for <?= e($month) ?> yet.</div>
         <?php else: ?>
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+          <div class="table-responsive p-3">
+            <table class="table table-hover align-middle mb-0 irms-datatable">
               <thead class="table-light">
                 <tr>
-                  <th class="ps-3">Salary #</th>
+                  <th>Salary #</th>
                   <th>Staff</th>
                   <th>Account / Method</th>
-                  <th class="text-end pe-3">Amount</th>
+                  <th class="text-end">Amount</th>
+                  <th>Status</th>
+                  <th class="text-end no-print">Action</th>
                 </tr>
               </thead>
               <tbody>
                 <?php foreach ($salaries as $s): ?>
                   <tr>
-                    <td class="ps-3 small">
+                    <td class="small">
                       <div class="fw-semibold"><?= e($s['salary_no']) ?></div>
                       <div class="text-muted" style="font-size:11px;"><?= e(format_dt($s['paid_at'], 'd M, h:i A')) ?></div>
                     </td>
@@ -151,7 +205,19 @@ require __DIR__ . '/includes/header.php';
                       <div><?= e($s['account_name']) ?></div>
                       <div class="text-muted text-capitalize" style="font-size:11px;"><?= e(str_replace('_', ' ', $s['payment_method'])) ?></div>
                     </td>
-                    <td class="text-end pe-3 fw-bold text-danger small"><?= e(format_pkr($s['amount'])) ?></td>
+                    <td class="text-end fw-bold text-danger small"><?= e(format_pkr($s['amount'])) ?></td>
+                    <td>
+                      <span class="badge bg-<?= $s['status'] === 'posted' ? 'success' : 'secondary' ?> bg-opacity-10 text-<?= $s['status'] === 'posted' ? 'success' : 'secondary' ?> text-capitalize">
+                        <?= e($s['status']) ?>
+                      </span>
+                    </td>
+                    <td class="text-end no-print">
+                      <?php if ($s['status'] === 'posted'): ?>
+                        <button type="button" class="btn btn-sm btn-outline-danger void-sal-btn" data-id="<?= (int)$s['id'] ?>" data-no="<?= e($s['salary_no']) ?>">Void</button>
+                      <?php else: ?>
+                        <span class="small text-muted">Voided</span>
+                      <?php endif; ?>
+                    </td>
                   </tr>
                 <?php endforeach; ?>
               </tbody>
@@ -164,8 +230,18 @@ require __DIR__ . '/includes/header.php';
 </div>
 
 <script>
+document.querySelectorAll('.quick-pay-staff').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.getElementById('salStaff').value = btn.dataset.id;
+    document.getElementById('salAmount').focus();
+  });
+});
+
 document.getElementById('salaryForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const amt = Number(document.getElementById('salAmount').value);
+  if (!confirm(`Confirm paying salary of PKR ${amt.toLocaleString()}?`)) return;
+
   const alertBox = document.getElementById('salAlert');
   try {
     const res = await window.irmsFetch('api/salaries.php', {
@@ -174,10 +250,11 @@ document.getElementById('salaryForm').addEventListener('submit', async (e) => {
         action: 'pay',
         user_id: Number(document.getElementById('salStaff').value),
         salary_month: document.getElementById('salMonth').value,
-        amount: Number(document.getElementById('salAmount').value),
+        amount: amt,
         cash_account_id: Number(document.getElementById('salAccount').value),
         payment_method: document.getElementById('salMethod').value,
         notes: document.getElementById('salNotes').value.trim(),
+        allow_additional: document.getElementById('salAdditional').checked,
       },
     });
     alertBox.className = 'alert alert-success py-2 small';
@@ -189,6 +266,22 @@ document.getElementById('salaryForm').addEventListener('submit', async (e) => {
     alertBox.textContent = err.message;
     alertBox.classList.remove('d-none');
   }
+});
+
+document.querySelectorAll('.void-sal-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    if (!confirm(`Void salary ${btn.dataset.no} and refund cash account?`)) return;
+    try {
+      const res = await window.irmsFetch('api/salaries.php', {
+        method: 'POST',
+        body: { action: 'void', id: Number(btn.dataset.id) },
+      });
+      alert(res.message);
+      window.location.reload();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
 });
 </script>
 

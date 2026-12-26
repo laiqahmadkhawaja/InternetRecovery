@@ -68,6 +68,24 @@
     }
   });
 
+  // Auto-initialize DataTables on any .irms-datatable
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.jQuery && window.jQuery.fn && window.jQuery.fn.DataTable) {
+      window.jQuery('.irms-datatable').each(function () {
+        if (!window.jQuery.fn.DataTable.isDataTable(this)) {
+          window.jQuery(this).DataTable({
+            pageLength: 25,
+            order: [],
+            language: {
+              search: '',
+              searchPlaceholder: 'Quick search...',
+            },
+          });
+        }
+      });
+    }
+  });
+
   // Global Print helper (Android WebView PrintManager + Browser window.print)
   window.irmsPrint = function () {
     if (window.IRMSAndroid && typeof window.IRMSAndroid.printPage === 'function') {

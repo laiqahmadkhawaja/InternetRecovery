@@ -32,8 +32,8 @@ require __DIR__ . '/includes/header.php';
     <?php if (empty($payments)): ?>
       <div class="p-4 text-center text-muted">No payments recorded yet.</div>
     <?php else: ?>
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+      <div class="table-responsive p-3">
+        <table class="table table-hover align-middle mb-0 irms-datatable">
           <thead class="table-light">
             <tr>
               <th class="ps-3">Receipt #</th>

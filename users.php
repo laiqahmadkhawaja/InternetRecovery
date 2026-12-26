@@ -75,8 +75,8 @@ require __DIR__ . '/includes/header.php';
         <span class="badge bg-light text-dark border"><?= count($users) ?> Accounts</span>
       </div>
       <div class="irms-card-body p-0">
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0" id="usersTable">
+        <div class="table-responsive p-3">
+          <table class="table table-hover align-middle mb-0 irms-datatable" id="usersTable">
             <thead class="table-light">
               <tr>
                 <th class="ps-3">User</th>

@@ -47,7 +47,7 @@ $allocs = db_fetch_all(
 );
 
 $ispName = get_setting('isp_name', 'IRMS FiberNet ISP');
-$backUrl = $user['role'] === 'agent' ? 'agent/customer.php?id=' . (int)$payment['customer_id'] : 'payments.php';
+$backUrl = $user['role'] === 'agent' ? 'agent/customers.php' : 'payments.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">

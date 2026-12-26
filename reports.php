@@ -96,8 +96,8 @@ require __DIR__ . '/includes/header.php';
         <h3 class="h6 mb-0 fw-bold">Area Summary (<?= e($month) ?>)</h3>
       </div>
       <div class="irms-card-body p-0">
-        <div class="table-responsive">
-          <table class="table table-sm align-middle mb-0">
+        <div class="table-responsive p-3">
+          <table class="table table-sm align-middle mb-0 irms-datatable">
             <thead class="table-light">
               <tr>
                 <th class="ps-3">Area</th>
@@ -128,8 +128,8 @@ require __DIR__ . '/includes/header.php';
         <h3 class="h6 mb-0 fw-bold">Agent Recovery Performance (<?= e($month) ?>)</h3>
       </div>
       <div class="irms-card-body p-0">
-        <div class="table-responsive">
-          <table class="table table-sm align-middle mb-0">
+        <div class="table-responsive p-3">
+          <table class="table table-sm align-middle mb-0 irms-datatable">
             <thead class="table-light">
               <tr>
                 <th class="ps-3">Agent</th>
