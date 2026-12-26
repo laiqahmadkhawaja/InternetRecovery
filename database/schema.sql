@@ -367,3 +367,24 @@ CREATE TABLE IF NOT EXISTS `staff_salaries` (
   CONSTRAINT `fk_salaries_account` FOREIGN KEY (`cash_account_id`) REFERENCES `cash_accounts` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_salaries_paid_by` FOREIGN KEY (`paid_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 20. Operational Expenses
+CREATE TABLE IF NOT EXISTS `expenses` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `expense_no` VARCHAR(40) NOT NULL,
+  `expense_date` DATE NOT NULL,
+  `category` VARCHAR(60) NOT NULL,
+  `title` VARCHAR(150) NOT NULL,
+  `amount` DECIMAL(12,2) NOT NULL,
+  `cash_account_id` BIGINT UNSIGNED NOT NULL,
+  `payment_method` ENUM('cash','bank_transfer','jazzcash','easypaisa') NOT NULL DEFAULT 'cash',
+  `created_by` BIGINT UNSIGNED NOT NULL,
+  `status` ENUM('posted','void') NOT NULL DEFAULT 'posted',
+  `notes` VARCHAR(255) DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_expenses_no` (`expense_no`),
+  KEY `idx_expenses_date_status` (`expense_date`, `status`),
+  CONSTRAINT `fk_expenses_account` FOREIGN KEY (`cash_account_id`) REFERENCES `cash_accounts` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_expenses_user` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

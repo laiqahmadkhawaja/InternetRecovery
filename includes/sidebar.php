@@ -56,6 +56,9 @@ $ispName = get_setting('isp_name', 'IRMS');
       <a href="<?= e(url('handovers.php')) ?>" class="irms-nav-link <?= $activeNav === 'handovers' ? 'active' : '' ?>">
         <i class="bi bi-safe2-fill"></i> Cash &amp; Handovers
       </a>
+      <a href="<?= e(url('expenses.php')) ?>" class="irms-nav-link <?= $activeNav === 'expenses' ? 'active' : '' ?>">
+        <i class="bi bi-credit-card-2-back-fill"></i> Expenses
+      </a>
       <?php if (has_role(['admin', 'accountant'])): ?>
         <a href="<?= e(url('salaries.php')) ?>" class="irms-nav-link <?= $activeNav === 'salaries' ? 'active' : '' ?>">
           <i class="bi bi-wallet-fill"></i> Staff Salaries

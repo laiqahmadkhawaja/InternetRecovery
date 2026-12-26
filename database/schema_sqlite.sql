@@ -239,3 +239,18 @@ CREATE TABLE IF NOT EXISTS staff_salaries (
   notes TEXT DEFAULT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  expense_no TEXT NOT NULL UNIQUE,
+  expense_date TEXT NOT NULL,
+  category TEXT NOT NULL,
+  title TEXT NOT NULL,
+  amount REAL NOT NULL,
+  cash_account_id INTEGER NOT NULL,
+  payment_method TEXT NOT NULL DEFAULT 'cash',
+  created_by INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'posted',
+  notes TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
