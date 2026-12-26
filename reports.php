@@ -61,7 +61,7 @@ require __DIR__ . '/includes/header.php';
     <input type="month" name="month" value="<?= e($month) ?>" class="form-control form-control-sm" style="width:160px;">
     <button type="submit" class="btn btn-sm btn-primary">Apply</button>
   </form>
-  <button type="button" onclick="window.print()" class="btn btn-sm btn-outline-secondary">
+  <button type="button" onclick="window.irmsPrint ? window.irmsPrint() : window.print()" class="btn btn-sm btn-outline-secondary">
     <i class="bi bi-printer me-1"></i> Print Report
   </button>
 </div>

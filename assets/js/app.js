@@ -58,6 +58,15 @@
     }
   });
 
+  // Global Print helper (Android WebView PrintManager + Browser window.print)
+  window.irmsPrint = function () {
+    if (window.IRMSAndroid && typeof window.IRMSAndroid.printPage === 'function') {
+      window.IRMSAndroid.printPage();
+    } else {
+      window.print();
+    }
+  };
+
   // Global CSRF-aware Fetch helper
   window.irmsFetch = async function (path, options = {}) {
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');

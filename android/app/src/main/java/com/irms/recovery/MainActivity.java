@@ -342,6 +342,11 @@ public class MainActivity extends AppCompatActivity {
 
     public class AndroidBridge {
         @JavascriptInterface
+        public void printPage() {
+            runOnUiThread(MainActivity.this::printCurrentPage);
+        }
+
+        @JavascriptInterface
         public void shareReceiptImage(String dataUrl, String filename, String caption) {
             new Thread(() -> {
                 try {

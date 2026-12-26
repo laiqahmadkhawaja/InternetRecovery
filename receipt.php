@@ -121,7 +121,7 @@ $backUrl = $user['role'] === 'agent' ? 'agent/customer.php?id=' . (int)$payment[
 
       <div class="d-flex gap-2 no-print mt-4">
         <a href="<?= e(url($backUrl)) ?>" class="btn btn-outline-secondary btn-sm">Back</a>
-        <button type="button" onclick="window.print()" class="btn btn-outline-primary btn-sm flex-fill">
+        <button type="button" onclick="(window.IRMSAndroid && window.IRMSAndroid.printPage) ? window.IRMSAndroid.printPage() : window.print()" class="btn btn-outline-primary btn-sm flex-fill">
           <i class="bi bi-printer me-1"></i> Print
         </button>
         <button type="button" id="shareReceiptBtn" class="btn btn-success btn-sm flex-fill fw-semibold">

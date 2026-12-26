@@ -82,7 +82,7 @@ require __DIR__ . '/includes/header.php';
   </form>
 
   <div class="d-flex gap-2">
-    <button type="button" onclick="window.print()" class="btn btn-sm btn-outline-secondary">
+    <button type="button" onclick="window.irmsPrint ? window.irmsPrint() : window.print()" class="btn btn-sm btn-outline-secondary">
       <i class="bi bi-printer me-1"></i> Print Sheet
     </button>
     <button type="button" id="generateBillsBtn" class="btn btn-sm btn-primary fw-semibold">
