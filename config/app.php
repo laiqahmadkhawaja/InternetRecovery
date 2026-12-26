@@ -43,9 +43,12 @@ if (!defined('BASE_URL')) {
     }
 }
 
-// Database credentials
-define('DB_HOST', '127.0.0.1');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_NAME', 'irms_db');
-define('DB_PORT', 3306);
+// Database credentials (override via config/db_local.php or environment variables on live server)
+if (is_file(__DIR__ . '/db_local.php')) {
+    require_once __DIR__ . '/db_local.php';
+}
+if (!defined('DB_HOST')) define('DB_HOST', getenv('IRMS_DB_HOST') ?: '127.0.0.1');
+if (!defined('DB_USER')) define('DB_USER', getenv('IRMS_DB_USER') ?: 'root');
+if (!defined('DB_PASS')) define('DB_PASS', getenv('IRMS_DB_PASS') !== false ? (string)getenv('IRMS_DB_PASS') : '');
+if (!defined('DB_NAME')) define('DB_NAME', getenv('IRMS_DB_NAME') ?: 'irms_db');
+if (!defined('DB_PORT')) define('DB_PORT', (int)(getenv('IRMS_DB_PORT') ?: 3306));

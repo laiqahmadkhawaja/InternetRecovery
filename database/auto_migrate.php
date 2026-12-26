@@ -47,6 +47,8 @@ function run_mysql_auto_migrations(mysqli $conn): void
     if (!isset($applied['001_initial_schema'])) {
         $schemaSql = file_get_contents(__DIR__ . '/schema.sql');
         if ($schemaSql !== false) {
+            $schemaSql = preg_replace('/^\s*CREATE\s+DATABASE\b[^;]*;/im', '', $schemaSql);
+            $schemaSql = preg_replace('/^\s*USE\s+[^;]+;/im', '', $schemaSql);
             if ($conn->multi_query($schemaSql)) {
                 do {
                     if ($r = $conn->store_result()) {
@@ -54,7 +56,6 @@ function run_mysql_auto_migrations(mysqli $conn): void
                     }
                 } while ($conn->more_results() && $conn->next_result());
             }
-            $conn->select_db(DB_NAME);
         }
 
         $countUsers = (int)$conn->query("SELECT COUNT(*) AS c FROM users")->fetch_assoc()['c'];
@@ -131,15 +132,23 @@ function run_mysql_auto_migrations(mysqli $conn): void
 
     // Migration 002: customer_scope, staff_salaries, expenses
     if (!isset($applied['002_customer_scope_salaries_expenses'])) {
-        $conn->query("ALTER TABLE users ADD COLUMN IF NOT EXISTS customer_scope ENUM('assigned','all') NOT NULL DEFAULT 'assigned' AFTER role");
+        try {
+            $colCheck = $conn->query("SHOW COLUMNS FROM users LIKE 'customer_scope'");
+            if ($colCheck && $colCheck->num_rows === 0) {
+                $conn->query("ALTER TABLE users ADD COLUMN customer_scope ENUM('assigned','all') NOT NULL DEFAULT 'assigned' AFTER role");
+            }
+        } catch (Throwable) {}
         $schemaSql = file_get_contents(__DIR__ . '/schema.sql');
-        if ($schemaSql !== false && $conn->multi_query($schemaSql)) {
-            do {
-                if ($r = $conn->store_result()) {
-                    $r->free();
-                }
-            } while ($conn->more_results() && $conn->next_result());
-            $conn->select_db(DB_NAME);
+        if ($schemaSql !== false) {
+            $schemaSql = preg_replace('/^\s*CREATE\s+DATABASE\b[^;]*;/im', '', $schemaSql);
+            $schemaSql = preg_replace('/^\s*USE\s+[^;]+;/im', '', $schemaSql);
+            if ($conn->multi_query($schemaSql)) {
+                do {
+                    if ($r = $conn->store_result()) {
+                        $r->free();
+                    }
+                } while ($conn->more_results() && $conn->next_result());
+            }
         }
         $record('002_customer_scope_salaries_expenses', 1);
     }

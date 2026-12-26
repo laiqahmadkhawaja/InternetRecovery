@@ -1,3 +1,4 @@
+config/db_local.php
 database/*.db*
 logs/*.log
 *.log
