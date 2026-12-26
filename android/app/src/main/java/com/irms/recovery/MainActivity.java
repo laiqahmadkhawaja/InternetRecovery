@@ -172,17 +172,18 @@ public class MainActivity extends AppCompatActivity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // Loading overlay
+        // Loading overlay (IRMS Deep Navy Fintech Theme)
         loadingLayout = new LinearLayout(this);
         loadingLayout.setOrientation(LinearLayout.VERTICAL);
         loadingLayout.setGravity(Gravity.CENTER);
-        loadingLayout.setBackgroundColor(0xFFF8FAFC);
+        loadingLayout.setBackgroundColor(0xFF0A192F);
 
         ProgressBar pb = new ProgressBar(this);
         loadingLayout.addView(pb);
 
         loadingText = new TextView(this);
-        loadingText.setText("IRMS Recovery شروع ہو رہا ہے...\nStarting Offline Server...");
+        loadingText.setText("IRMS Recovery\nStarting Offline Server...");
+        loadingText.setTextColor(0xFFFFFFFF);
         loadingText.setGravity(Gravity.CENTER);
         loadingText.setPadding(32, 24, 32, 0);
         loadingText.setTextSize(16f);
@@ -473,7 +474,7 @@ public class MainActivity extends AppCompatActivity {
 
             // Check for OTA code updates from GitHub Release (fast timeout if offline)
             checkAndApplyOtaUpdate(wwwDir);
-            setStatus("IRMS Recovery شروع ہو رہا ہے...\nStarting Offline Server...");
+            setStatus("IRMS Recovery\nStarting Offline Server...");
 
             File phpBin = new File(getApplicationInfo().nativeLibraryDir, "libphp_cli.so");
             appendLog("PHP bin: " + phpBin.getAbsolutePath() + " exists=" + phpBin.exists() + " canExec=" + phpBin.canExecute());
