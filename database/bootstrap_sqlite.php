@@ -71,4 +71,12 @@ function bootstrap_sqlite_db(SqliteMysqliConn $conn): void
             ('Ultra Fiber 20Mbps', '20 Mbps', 4000.00, 'Ultra-fast fiber package'),
             ('Business Pro 50Mbps', '50 Mbps', 7500.00, 'Dedicated business connectivity')");
     }
+
+    // Seed demo customers, bills, and sample payments if customers table is empty
+    $custRes = $conn->query("SELECT COUNT(*) AS c FROM customers");
+    $custCount = (int)($custRes->fetch_assoc()['c'] ?? 0);
+    if ($custCount === 0 && is_file(__DIR__ . '/seed_demo.php')) {
+        require_once __DIR__ . '/seed_demo.php';
+        seed_demo_data();
+    }
 }
