@@ -18,6 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
     $sql = "SELECT c.*, a.name AS area_name, p.name AS package_name, p.speed_label, p.monthly_price,
                    COALESCE(c.custom_price, p.monthly_price) AS effective_price,
+                   aca.agent_id AS assigned_agent_id,
                    u.full_name AS assigned_agent_name
             FROM customers c
             INNER JOIN areas a ON a.id = c.area_id
@@ -83,6 +84,7 @@ try {
         $customPriceRaw = $input['custom_price'] ?? '';
         $customPrice = ($customPriceRaw !== '' && $customPriceRaw !== null) ? (float)$customPriceRaw : null;
         $billingDay = max(1, min(28, (int)($input['billing_day'] ?? 1)));
+        $agentId = (int)($input['agent_id'] ?? 0);
         $notes = trim((string)($input['notes'] ?? ''));
 
         if ($fullName === '' || $phone === '' || $address === '' || $areaId <= 0 || $packageId <= 0) {
@@ -131,6 +133,17 @@ try {
             ]
         );
 
+        if ($agentId > 0) {
+            $ag = db_fetch_one("SELECT id FROM users WHERE id = ? AND role = 'agent' AND is_active = 1 LIMIT 1", 'i', [$agentId]);
+            if ($ag) {
+                db_insert(
+                    "INSERT INTO agent_customer_assignments (agent_id, customer_id, assigned_by, is_active) VALUES (?, ?, ?, 1)",
+                    'iii',
+                    [$agentId, $newId, $actor['id']]
+                );
+            }
+        }
+
         audit_log('customer.create', 'customers', $newId, null, [
             'account_no' => $accountNo,
             'full_name' => $fullName,
@@ -155,6 +168,7 @@ try {
         $customPriceRaw = $input['custom_price'] ?? '';
         $customPrice = ($customPriceRaw !== '' && $customPriceRaw !== null) ? (float)$customPriceRaw : null;
         $billingDay = max(1, min(28, (int)($input['billing_day'] ?? 1)));
+        $agentId = (int)($input['agent_id'] ?? 0);
         $notes = trim((string)($input['notes'] ?? ''));
 
         if ($id <= 0 || $fullName === '' || $phone === '' || $address === '' || $areaId <= 0 || $packageId <= 0) {
@@ -191,6 +205,24 @@ try {
                 $id,
             ]
         );
+        if (array_key_exists('agent_id', $input)) {
+            db_query(
+                "UPDATE agent_customer_assignments SET is_active = 0, unassigned_at = NOW() WHERE customer_id = ? AND is_active = 1",
+                'i',
+                [$id]
+            );
+            if ($agentId > 0) {
+                $ag = db_fetch_one("SELECT id FROM users WHERE id = ? AND role = 'agent' AND is_active = 1 LIMIT 1", 'i', [$agentId]);
+                if ($ag) {
+                    db_insert(
+                        "INSERT INTO agent_customer_assignments (agent_id, customer_id, assigned_by, is_active) VALUES (?, ?, ?, 1)",
+                        'iii',
+                        [$agentId, $id, $actor['id']]
+                    );
+                }
+            }
+        }
+
         audit_log('customer.update', 'customers', $id, $existing, [
             'full_name' => $fullName,
             'phone' => $phone,

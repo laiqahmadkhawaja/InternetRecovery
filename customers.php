@@ -11,6 +11,7 @@ $canEdit = has_role(['admin', 'manager']);
 
 $areas = db_fetch_all("SELECT id, name, code FROM areas WHERE is_active = 1 ORDER BY name ASC");
 $packages = db_fetch_all("SELECT id, name, speed_label, monthly_price FROM packages WHERE is_active = 1 ORDER BY monthly_price ASC");
+$agents = db_fetch_all("SELECT id, full_name, username FROM users WHERE role = 'agent' AND is_active = 1 ORDER BY full_name ASC");
 
 $q = trim((string)($_GET['q'] ?? ''));
 $areaFilter = (int)($_GET['area_id'] ?? 0);
@@ -18,6 +19,7 @@ $statusFilter = trim((string)($_GET['status'] ?? ''));
 
 $sql = "SELECT c.*, a.name AS area_name, p.name AS package_name, p.speed_label, p.monthly_price,
                COALESCE(c.custom_price, p.monthly_price) AS effective_price,
+               aca.agent_id AS assigned_agent_id,
                u.full_name AS assigned_agent_name
         FROM customers c
         INNER JOIN areas a ON a.id = c.area_id
@@ -143,9 +145,18 @@ require __DIR__ . '/includes/header.php';
         <input type="number" step="1" min="1" class="form-control" id="custCustomPrice" placeholder="Optional override">
       </div>
 
-      <div class="col-md-8">
+      <div class="col-md-5">
         <label class="form-label small fw-semibold" for="custAddress">Street / House Address *</label>
         <input type="text" class="form-control" id="custAddress" required placeholder="House #, Street #, Sector / Mohalla">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold" for="custAgentId">Assign Recovery Agent</label>
+        <select class="form-select" id="custAgentId">
+          <option value="">Unassigned</option>
+          <?php foreach ($agents as $ag): ?>
+            <option value="<?= (int)$ag['id'] ?>"><?= e($ag['full_name']) ?></option>
+          <?php endforeach; ?>
+        </select>
       </div>
       <div class="col-md-4">
         <label class="form-label small fw-semibold" for="custNotes">Notes</label>
@@ -233,6 +244,7 @@ require __DIR__ . '/includes/header.php';
                                   'package_id' => (int)$c['package_id'],
                                   'custom_price' => $c['custom_price'] !== null ? (float)$c['custom_price'] : '',
                                   'billing_day' => (int)$c['billing_day'],
+                                  'agent_id' => $c['assigned_agent_id'] ? (int)$c['assigned_agent_id'] : '',
                                   'notes' => $c['notes'] ?? '',
                               ])) ?>'>Edit</button>
                     <?php endif; ?>
@@ -270,6 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
     packageId: document.getElementById('custPackage'),
     customPrice: document.getElementById('custCustomPrice'),
     address: document.getElementById('custAddress'),
+    agentId: document.getElementById('custAgentId'),
     notes: document.getElementById('custNotes'),
   };
 
@@ -303,6 +316,7 @@ document.addEventListener('DOMContentLoaded', () => {
       f.packageId.value = c.package_id;
       f.customPrice.value = c.custom_price;
       f.address.value = c.address;
+      f.agentId.value = c.agent_id || '';
       f.notes.value = c.notes;
       titleEl.textContent = 'Edit Customer: ' + c.account_no;
       alertBox.classList.add('d-none');
@@ -331,6 +345,7 @@ document.addEventListener('DOMContentLoaded', () => {
           package_id: Number(f.packageId.value),
           custom_price: f.customPrice.value !== '' ? Number(f.customPrice.value) : '',
           address: f.address.value.trim(),
+          agent_id: f.agentId.value !== '' ? Number(f.agentId.value) : 0,
           notes: f.notes.value.trim(),
         },
       });
