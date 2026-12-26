@@ -344,3 +344,26 @@ CREATE TABLE IF NOT EXISTS `offline_sync_log` (
   KEY `idx_sync_user_status` (`user_id`, `status`),
   CONSTRAINT `fk_sync_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 19. Staff Salaries
+CREATE TABLE IF NOT EXISTS `staff_salaries` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `salary_no` VARCHAR(40) NOT NULL,
+  `user_id` BIGINT UNSIGNED NOT NULL,
+  `salary_month` CHAR(7) NOT NULL,
+  `amount` DECIMAL(12,2) NOT NULL,
+  `cash_account_id` BIGINT UNSIGNED NOT NULL,
+  `payment_method` ENUM('cash','bank_transfer','jazzcash','easypaisa') NOT NULL DEFAULT 'cash',
+  `paid_by` BIGINT UNSIGNED NOT NULL,
+  `paid_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `status` ENUM('posted','void') NOT NULL DEFAULT 'posted',
+  `notes` VARCHAR(255) DEFAULT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_salaries_no` (`salary_no`),
+  KEY `idx_salaries_month` (`salary_month`, `status`),
+  KEY `idx_salaries_user` (`user_id`),
+  CONSTRAINT `fk_salaries_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_salaries_account` FOREIGN KEY (`cash_account_id`) REFERENCES `cash_accounts` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_salaries_paid_by` FOREIGN KEY (`paid_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

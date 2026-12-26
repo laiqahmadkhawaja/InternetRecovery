@@ -224,3 +224,18 @@ CREATE TABLE IF NOT EXISTS offline_sync_log (
   error_message TEXT DEFAULT NULL,
   processed_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+CREATE TABLE IF NOT EXISTS staff_salaries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  salary_no TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL,
+  salary_month TEXT NOT NULL,
+  amount REAL NOT NULL,
+  cash_account_id INTEGER NOT NULL,
+  payment_method TEXT NOT NULL DEFAULT 'cash',
+  paid_by INTEGER NOT NULL,
+  paid_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  status TEXT NOT NULL DEFAULT 'posted',
+  notes TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
