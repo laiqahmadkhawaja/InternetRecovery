@@ -79,4 +79,12 @@ function bootstrap_sqlite_db(SqliteMysqliConn $conn): void
         require_once __DIR__ . '/seed_demo.php';
         seed_demo_data();
     }
+
+    // Record migrations in SQLite migrations table
+    foreach (['001_initial_schema', '002_customer_scope_salaries_expenses', '003_demo_seed_data'] as $mName) {
+        $stmtM = $conn->prepare("INSERT OR IGNORE INTO migrations (migration_name, batch) VALUES (?, 1)");
+        $stmtM->bind_param('s', $mName);
+        $stmtM->execute();
+        $stmtM->close();
+    }
 }

@@ -255,3 +255,10 @@ CREATE TABLE IF NOT EXISTS expenses (
   notes TEXT DEFAULT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+
+CREATE TABLE IF NOT EXISTS migrations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  migration_name TEXT NOT NULL UNIQUE,
+  batch INTEGER NOT NULL DEFAULT 1,
+  executed_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
