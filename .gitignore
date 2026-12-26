@@ -1,0 +1,9 @@
+database/*.db*
+logs/*.log
+*.log
+android/app/src/main/assets/www/
+android/app/build/
+android/.gradle/
+android/app/src/main/jniLibs/arm64-v8a/libphp_cli.so
+version.json
+www-update.zip
