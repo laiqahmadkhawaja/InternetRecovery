@@ -20,10 +20,17 @@
     });
   }
 
-  // Online/Offline UI Indicator
+  // Online/Offline UI Indicator (uses Android ConnectivityManager inside APK)
+  function isActuallyOnline() {
+    if (window.IRMSAndroid && typeof window.IRMSAndroid.isNetworkConnected === 'function') {
+      return Boolean(window.IRMSAndroid.isNetworkConnected());
+    }
+    return navigator.onLine;
+  }
+
   function updateNetworkStatus() {
     const pills = document.querySelectorAll('[data-network-pill]');
-    const isOnline = navigator.onLine;
+    const isOnline = isActuallyOnline();
     pills.forEach((pill) => {
       pill.classList.toggle('offline', !isOnline);
       const label = pill.querySelector('[data-network-label]');
@@ -35,7 +42,10 @@
 
   window.addEventListener('online', updateNetworkStatus);
   window.addEventListener('offline', updateNetworkStatus);
-  document.addEventListener('DOMContentLoaded', updateNetworkStatus);
+  document.addEventListener('DOMContentLoaded', () => {
+    updateNetworkStatus();
+    setInterval(updateNetworkStatus, 4000);
+  });
 
   // Mobile Sidebar Drawer
   document.addEventListener('DOMContentLoaded', () => {

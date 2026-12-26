@@ -237,12 +237,13 @@ function record_payment(array $data, array $actor): array
         $seqRow = db_fetch_one("SELECT COALESCE(MAX(id), 0) + 1 AS next_id FROM payments");
         $receiptNo = $rcpPrefix . $datePart . '-' . str_pad((string)($seqRow['next_id'] ?? 1), 4, '0', STR_PAD_LEFT);
 
+        $syncedVal = (db_driver() === 'sqlite') ? null : date('Y-m-d H:i:s');
         $paymentId = db_insert(
             "INSERT INTO payments
              (receipt_no, client_uuid, customer_id, collected_by, amount, payment_method, cash_account_id, payment_date, status, synced_at, notes)
-             VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), 'posted', NOW(), ?)",
-            'ssiidsis',
-            [$receiptNo, $clientUuid, $customerId, (int)$actor['id'], $amount, $method, $cashAccountId, $notes ?: null]
+             VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), 'posted', ?, ?)",
+            'ssiidsiss',
+            [$receiptNo, $clientUuid, $customerId, (int)$actor['id'], $amount, $method, $cashAccountId, $syncedVal, $notes ?: null]
         );
 
         // Allocate FIFO across unpaid/partial invoices

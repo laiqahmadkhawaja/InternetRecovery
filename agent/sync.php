@@ -1,7 +1,6 @@
 <?php
 /**
- * Field Recovery Agent — Offline Synchronization Center
- * Displays Pending, Synchronized, and Failed operations from IndexedDB.
+ * Field Recovery Agent — Offline Synchronization Center & Office PC Wi-Fi Sync
  */
 declare(strict_types=1);
 
@@ -9,19 +8,53 @@ require_once __DIR__ . '/../includes/auth.php';
 
 $user = require_role(['agent']);
 
-$pageTitle = 'Offline Sync Center';
+$pageTitle = 'Sync Center';
 $activeNav = 'agent_sync';
 require __DIR__ . '/../includes/header.php';
 ?>
 
+<!-- Office PC Local Wi-Fi Two-Way Sync (For Android APK <-> Office XAMPP) -->
 <div class="irms-card mb-3">
   <div class="irms-card-header">
     <div>
-      <h2 class="h6 mb-0 fw-bold">Offline Synchronization Center</h2>
+      <h2 class="h6 mb-0 fw-bold">Office PC Wi-Fi Sync</h2>
+      <div class="small text-muted">Sync assigned customers &amp; collections with Office PC</div>
+    </div>
+  </div>
+  <div class="irms-card-body">
+    <div id="officeSyncAlert" class="alert d-none py-2 small"></div>
+    <form id="officeSyncForm" class="row g-2">
+      <div class="col-12">
+        <label class="form-label small fw-semibold" for="officeUrl">Office PC URL</label>
+        <input type="url" class="form-control form-control-sm" id="officeUrl" required
+               placeholder="http://192.168.1.50/InternetRecovery">
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold" for="officeUser">Username</label>
+        <input type="text" class="form-control form-control-sm" id="officeUser" value="<?= e($user['username']) ?>" required>
+      </div>
+      <div class="col-6">
+        <label class="form-label small fw-semibold" for="officePass">Password</label>
+        <input type="password" class="form-control form-control-sm" id="officePass" required placeholder="Password">
+      </div>
+      <div class="col-12 mt-2">
+        <button type="submit" id="officeSyncBtn" class="btn btn-primary btn-sm w-100 fw-semibold">
+          <i class="bi bi-arrow-left-right me-1"></i> Sync with Office PC Now
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Browser IndexedDB Offline Queue (PWA Mode) -->
+<div class="irms-card mb-3">
+  <div class="irms-card-header">
+    <div>
+      <h2 class="h6 mb-0 fw-bold">Device Queue (IndexedDB)</h2>
       <div class="small text-muted">UUID-protected queue &mdash; zero duplicate submissions</div>
     </div>
-    <button type="button" id="syncNowBtn" class="btn btn-sm btn-primary fw-semibold">
-      <i class="bi bi-arrow-repeat me-1"></i> Sync Now
+    <button type="button" id="syncNowBtn" class="btn btn-sm btn-outline-primary fw-semibold">
+      <i class="bi bi-arrow-repeat me-1"></i> Sync Queue
     </button>
   </div>
   <div class="irms-card-body py-2">
@@ -51,7 +84,7 @@ require __DIR__ . '/../includes/header.php';
 
 <div class="irms-card">
   <div class="irms-card-header">
-    <h3 class="h6 mb-0 fw-bold">Device Queue</h3>
+    <h3 class="h6 mb-0 fw-bold">Queued Operations</h3>
   </div>
   <div class="irms-card-body p-0" id="syncList">
     <div class="p-4 text-center text-muted small">Loading offline queue...</div>
@@ -60,6 +93,38 @@ require __DIR__ . '/../includes/header.php';
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+  const officeUrlEl = document.getElementById('officeUrl');
+  officeUrlEl.value = localStorage.getItem('irms_office_url') || 'http://192.168.1.6/InternetRecovery';
+
+  document.getElementById('officeSyncForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('officeSyncBtn');
+    const alertBox = document.getElementById('officeSyncAlert');
+    const urlVal = officeUrlEl.value.trim().replace(/\/+$/, '');
+    localStorage.setItem('irms_office_url', urlVal);
+
+    btn.disabled = true;
+    try {
+      const res = await window.irmsFetch('api/apk_local_sync.php', {
+        method: 'POST',
+        body: {
+          office_url: urlVal,
+          username: document.getElementById('officeUser').value.trim(),
+          password: document.getElementById('officePass').value,
+        },
+      });
+      alertBox.className = 'alert alert-success py-2 small';
+      alertBox.textContent = res.message;
+      alertBox.classList.remove('d-none');
+    } catch (err) {
+      alertBox.className = 'alert alert-danger py-2 small';
+      alertBox.textContent = err.message;
+      alertBox.classList.remove('d-none');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   const listEl = document.getElementById('syncList');
   const syncBtn = document.getElementById('syncNowBtn');
   const alertBox = document.getElementById('syncAlert');
@@ -119,7 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await window.irmsOffline.syncPending();
       if (res.offline) {
         alertBox.className = 'alert alert-warning py-2 small';
-        alertBox.textContent = 'You are currently offline. Connect to the internet to sync.';
+        alertBox.textContent = 'You are currently offline. Connect to Wi-Fi to sync.';
       } else {
         alertBox.className = 'alert alert-success py-2 small';
         alertBox.textContent = `Sync complete: ${res.synced} synced, ${res.failed} failed.`;
