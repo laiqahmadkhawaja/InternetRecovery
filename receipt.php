@@ -120,12 +120,140 @@ $backUrl = $user['role'] === 'agent' ? 'agent/customer.php?id=' . (int)$payment[
       <?php endif; ?>
 
       <div class="d-flex gap-2 no-print mt-4">
-        <a href="<?= e(url($backUrl)) ?>" class="btn btn-outline-secondary btn-sm flex-fill">Back</a>
-        <button type="button" onclick="window.print()" class="btn btn-primary btn-sm flex-fill fw-semibold">
-          <i class="bi bi-printer me-1"></i> Print Receipt
+        <a href="<?= e(url($backUrl)) ?>" class="btn btn-outline-secondary btn-sm">Back</a>
+        <button type="button" onclick="window.print()" class="btn btn-outline-primary btn-sm flex-fill">
+          <i class="bi bi-printer me-1"></i> Print
+        </button>
+        <button type="button" id="shareReceiptBtn" class="btn btn-success btn-sm flex-fill fw-semibold">
+          <i class="bi bi-whatsapp me-1"></i> Share Picture
         </button>
       </div>
     </div>
   </div>
+
+<script>
+document.getElementById('shareReceiptBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('shareReceiptBtn');
+  btn.disabled = true;
+
+  try {
+    // Draw crisp high-DPI receipt PNG offline on HTML5 Canvas
+    const w = 720, h = 880;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+
+    // Header
+    ctx.fillStyle = '#0A192F';
+    ctx.fillRect(0, 0, w, 170);
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(<?= json_encode($ispName) ?>, w / 2, 48);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillText('PAYMENT RECEIPT', w / 2, 95);
+
+    ctx.fillStyle = '#CBD5E1';
+    ctx.font = '22px sans-serif';
+    ctx.fillText(<?= json_encode($payment['receipt_no']) ?>, w / 2, 134);
+
+    // Amount
+    ctx.fillStyle = '#64748B';
+    ctx.font = '20px sans-serif';
+    ctx.fillText('Amount Received', w / 2, 225);
+
+    ctx.fillStyle = '#2563EB';
+    ctx.font = 'bold 48px sans-serif';
+    ctx.fillText(<?= json_encode(format_pkr($payment['amount'])) ?>, w / 2, 282);
+
+    ctx.fillStyle = '#10B981';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText(<?= json_encode(strtoupper($payment['status']) . ' • ' . strtoupper(str_replace('_', ' ', $payment['payment_method']))) ?>, w / 2, 320);
+
+    // Divider
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(48, 350);
+    ctx.lineTo(w - 48, 350);
+    ctx.stroke();
+
+    const rows = [
+      ['Customer', <?= json_encode($payment['customer_name']) ?>],
+      ['Account #', <?= json_encode($payment['account_no']) ?>],
+      ['Area', <?= json_encode($payment['area_name']) ?>],
+      ['Package', <?= json_encode($payment['package_name']) ?>],
+      ['Date & Time', <?= json_encode(format_dt($payment['payment_date'])) ?>],
+      ['Collected By', <?= json_encode($payment['collector_name']) ?>],
+    ];
+
+    let y = 410;
+    for (const [k, v] of rows) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748B';
+      ctx.font = '22px sans-serif';
+      ctx.fillText(k, 52, y);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0F172A';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText(String(v || '—'), w - 52, y);
+      y += 58;
+    }
+
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.beginPath();
+    ctx.moveTo(48, y + 10);
+    ctx.lineTo(w - 48, y + 10);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#64748B';
+    ctx.font = '18px sans-serif';
+    ctx.fillText('Thank you for your payment!', w / 2, y + 60);
+
+    const filename = <?= json_encode($payment['receipt_no'] . '.png') ?>;
+    const caption = <?= json_encode($ispName . ' Receipt ' . $payment['receipt_no'] . ' - ' . format_pkr($payment['amount'])) ?>;
+    const dataUrl = canvas.toDataURL('image/png');
+
+    // 1. Inside Android APK WebView
+    if (window.IRMSAndroid && typeof window.IRMSAndroid.shareReceiptImage === 'function') {
+      window.IRMSAndroid.shareReceiptImage(dataUrl, filename, caption);
+      return;
+    }
+
+    // 2. Android Chrome / PWA Native Share Sheet
+    const blob = await (await fetch(dataUrl)).blob();
+    const file = new File([blob], filename, { type: 'image/png' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        title: filename,
+        text: caption,
+        files: [file],
+      });
+      return;
+    }
+
+    // 3. Desktop fallback: download PNG
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = filename;
+    a.click();
+  } catch (err) {
+    if (err && err.name !== 'AbortError') {
+      alert('Unable to share receipt: ' + err.message);
+    }
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
 </body>
 </html>

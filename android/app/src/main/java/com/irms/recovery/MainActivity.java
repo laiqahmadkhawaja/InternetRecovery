@@ -16,6 +16,7 @@ import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -42,6 +43,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 
 import org.json.JSONObject;
 
@@ -339,6 +341,41 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public class AndroidBridge {
+        @JavascriptInterface
+        public void shareReceiptImage(String dataUrl, String filename, String caption) {
+            new Thread(() -> {
+                try {
+                    String base64 = dataUrl;
+                    int comma = dataUrl.indexOf(',');
+                    if (comma >= 0) {
+                        base64 = dataUrl.substring(comma + 1);
+                    }
+                    byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+
+                    File dir = new File(getCacheDir(), "receipts");
+                    if (!dir.exists()) dir.mkdirs();
+                    String safeName = (filename != null && !filename.isEmpty()) ? filename.replaceAll("[^a-zA-Z0-9._-]", "_") : "receipt.png";
+                    File outFile = new File(dir, safeName);
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        fos.write(bytes);
+                    }
+
+                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", outFile);
+                    Intent share = new Intent(Intent.ACTION_SEND);
+                    share.setType("image/png");
+                    share.putExtra(Intent.EXTRA_STREAM, uri);
+                    if (caption != null && !caption.isEmpty()) {
+                        share.putExtra(Intent.EXTRA_TEXT, caption);
+                    }
+                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+                    runOnUiThread(() -> startActivity(Intent.createChooser(share, "Share Receipt")));
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Share failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                }
+            }).start();
+        }
+
         @JavascriptInterface
         public void exportSqliteBackup() {
             new Thread(() -> {
