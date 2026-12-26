@@ -157,9 +157,14 @@ require __DIR__ . '/includes/header.php';
         <input type="month" name="month" value="<?= e($month) ?>" class="form-control form-control-sm" style="width:160px;">
         <button type="submit" class="btn btn-sm btn-outline-primary">View Month</button>
       </form>
-      <button type="button" onclick="window.irmsPrint ? window.irmsPrint() : window.print()" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-printer me-1"></i> Print Sheet
-      </button>
+      <div class="d-flex gap-2">
+        <button type="button" onclick="window.irmsExportCsv('table.irms-datatable', 'salaries-<?= e($month) ?>.csv')" class="btn btn-sm btn-outline-success">
+          <i class="bi bi-file-earmark-spreadsheet me-1"></i> Excel (CSV)
+        </button>
+        <button type="button" onclick="window.irmsPrint ? window.irmsPrint() : window.print()" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-printer me-1"></i> Print Sheet
+        </button>
+      </div>
     </div>
 
     <div class="irms-stat-card mb-3">

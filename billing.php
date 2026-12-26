@@ -99,6 +99,9 @@ require __DIR__ . '/includes/header.php';
       </div>
     </div>
     <div class="d-flex flex-wrap gap-2">
+      <button type="button" onclick="window.irmsExportCsv('table.irms-datatable', 'recovery-sheet-<?= e($month) ?>.csv')" class="btn btn-outline-light btn-sm fw-semibold">
+        <i class="bi bi-file-earmark-spreadsheet me-1"></i> Excel (CSV)
+      </button>
       <button type="button" onclick="window.irmsPrint ? window.irmsPrint() : window.print()" class="btn btn-light btn-sm fw-semibold">
         <i class="bi bi-printer me-1"></i> Print Sheet
       </button>

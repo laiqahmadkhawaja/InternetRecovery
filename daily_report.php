@@ -143,6 +143,9 @@ require __DIR__ . '/includes/header.php';
         <input type="date" name="date" value="<?= e($date) ?>" class="form-control form-control-sm" style="width:150px;">
         <button type="submit" class="btn btn-light btn-sm fw-semibold">Load Date</button>
       </form>
+      <button type="button" onclick="window.irmsExportCsv('table.irms-datatable', 'daily-closing-<?= e($date) ?>.csv')" class="btn btn-outline-light btn-sm fw-semibold">
+        <i class="bi bi-file-earmark-spreadsheet me-1"></i> Excel (CSV)
+      </button>
       <button type="button" onclick="window.irmsPrint ? window.irmsPrint() : window.print()" class="btn btn-primary btn-sm fw-semibold border border-white border-opacity-25">
         <i class="bi bi-printer me-1"></i> Print Day Sheet
       </button>

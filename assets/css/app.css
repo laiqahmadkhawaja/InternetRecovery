@@ -364,3 +364,81 @@ html, body {
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
   padding: 32px;
 }
+
+/* Excel-Style Concise Printing */
+@media print {
+  @page {
+    size: auto;
+    margin: 8mm;
+  }
+  html, body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+  }
+  .irms-sidebar, .irms-topbar, .irms-mobile-nav, .no-print,
+  .dt-search, .dt-length, .dt-info, .dt-paging {
+    display: none !important;
+  }
+  .irms-main {
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+  .irms-content {
+    padding: 0 !important;
+  }
+  .irms-card, .irms-stat-card {
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin-bottom: 8px !important;
+  }
+  .irms-card-header, .irms-card-body, .irms-stat-card {
+    padding: 6px 10px !important;
+  }
+  .irms-stat-value {
+    font-size: 14px !important;
+    margin-top: 2px !important;
+  }
+  .irms-stat-icon {
+    display: none !important;
+  }
+  .table-responsive {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  table.table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 10.5px !important;
+  }
+  table.table thead {
+    display: table-header-group;
+  }
+  table.table th,
+  table.table td {
+    border: 1px solid #94A3B8 !important;
+    padding: 4px 6px !important;
+    color: #000000 !important;
+    background: #FFFFFF !important;
+    vertical-align: middle !important;
+  }
+  table.table thead th {
+    background: #E2E8F0 !important;
+    font-weight: 700 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  table.table .badge {
+    border: 1px solid #94A3B8 !important;
+    background: transparent !important;
+    color: #000000 !important;
+    padding: 1px 4px !important;
+    font-size: 9.5px !important;
+  }
+  table.table a {
+    color: #000000 !important;
+    text-decoration: none !important;
+  }
+}

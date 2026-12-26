@@ -95,6 +95,28 @@
     }
   };
 
+  // Global Excel/CSV Table Export helper
+  window.irmsExportCsv = function (tableSelector, filename) {
+    const table = document.querySelector(tableSelector);
+    if (!table) return;
+    const rows = Array.from(table.querySelectorAll('tr'));
+    const csv = rows.map((tr) => {
+      const cells = Array.from(tr.querySelectorAll('th, td')).filter((el) => !el.classList.contains('no-print'));
+      return cells.map((el) => {
+        const text = (el.innerText || '').replace(/\s+/g, ' ').trim().replace(/"/g, '""');
+        return `"${text}"`;
+      }).join(',');
+    }).join('\r\n');
+
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'export.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   // Global CSRF-aware Fetch helper
   window.irmsFetch = async function (path, options = {}) {
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
