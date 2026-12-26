@@ -1,4 +1,4 @@
-﻿package com.irms.recovery;
+package com.irms.recovery;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
